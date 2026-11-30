@@ -1105,17 +1105,16 @@ card.querySelectorAll('.ll-last-btn').forEach(b => b.addEventListener('click', e
   });
   }
 
-const isLimited = llProTier === 'free';
-const cutoff = Date.now() - 30 * 86400000;
-const data = (isLimited ? entries.filter(e => new Date(e.date).getTime() >= cutoff) : entries).slice(-12);
-if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No weight entries in the last 30 days.' : 'No weight data yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : ''); return; }
-  if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">No weight data yet.</div>`; return; }
+function drawWeightLine(area, entries) {
+  const isLimited = llProTier === 'free';
+  const cutoff = Date.now() - 30 * 86400000;
+  const data = (isLimited ? entries.filter(e => new Date(e.date).getTime() >= cutoff) : entries).slice(-12);
+  if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No weight entries in the last 30 days.' : 'No weight data yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : ''); return; }
   if (data.length === 1) {
     const d = data[0];
     area.innerHTML = `<div style="font-size:13px;color:#8b949e;padding:16px 0;">Only one entry so far — <strong style="color:#e6edf3">${toDisplay(d.weight)}${unitLabel()}</strong> on ${formatDate(d.date)}. Log again to see a trend.</div>`;
-    return;
     if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
-  }
+    }
   const displayData = data.map(d => ({ ...d, dw: parseFloat(toDisplay(d.weight)) }));
   const maxW = Math.max(...displayData.map(d => d.dw));
   const minW = Math.min(...displayData.map(d => d.dw));
@@ -1147,6 +1146,9 @@ if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20
     <div style="font-size:12px;color:#8b949e;margin-top:2px;">
       <strong style="color:#e6edf3">${displayData[0].dw}${unitLabel()}</strong> → <strong style="color:#e6edf3">${displayData[displayData.length-1].dw}${unitLabel()}</strong> &nbsp;${gainStr}
     </div>`;
+      </div>`;
+  if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
+}
   }
 
   function drawVolumeBars(area, exName) {
@@ -1177,7 +1179,6 @@ const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : all
   if (weeks.length === 0) {
     area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && allWeeks.length ? 'No logged sets in the last 30 days.' : 'No logged sets for this exercise yet.'}</div>` + (isLimited && allWeeks.length ? LL_LIMIT_NOTE : '');
     return;
-    if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
   }
 
   const values = weeks.map(w => weekMap[w]);
