@@ -161,6 +161,20 @@
   if (!val && val !== 0) return '';
   return getUnit() === 'lbs' ? (parseFloat(val) / 2.2046).toFixed(2) : val;
   }
+  var llProTier = 'unknown';
+const LL_LIMIT_NOTE = '<div style="font-size:12px;color:#8b949e;margin-top:6px;">Showing the last 30 days. <a href="/pricing" style="color:#58a6ff;">Upgrade to Pro</a> for full history.</div>';
+(async function () {
+  try {
+    let tries = 0;
+    while (!window.llSupabase && tries < 50) { await new Promise(r => setTimeout(r, 100)); tries++; }
+    const sb = window.llSupabase;
+    if (!sb) { llProTier = 'free'; return; }
+    const { data: s } = await sb.auth.getSession();
+    if (!s.session) { llProTier = 'free'; return; }
+    const { data, error } = await sb.rpc('get_my_tier');
+    llProTier = (!error && data !== 'pro') ? 'free' : 'pro';
+  } catch (e) { llProTier = 'pro'; }
+})();
   function unitLabel() { return getUnit(); }
 
   function getLogs() { return JSON.parse(localStorage.getItem('ll_session_logs') || '[]'); }
@@ -1091,13 +1105,16 @@ card.querySelectorAll('.ll-last-btn').forEach(b => b.addEventListener('click', e
   });
   }
 
-  function drawWeightLine(area, entries) {
-  const data = entries.slice(-12);
+const isLimited = llProTier === 'free';
+const cutoff = Date.now() - 30 * 86400000;
+const data = (isLimited ? entries.filter(e => new Date(e.date).getTime() >= cutoff) : entries).slice(-12);
+if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No weight entries in the last 30 days.' : 'No weight data yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : ''); return; }
   if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">No weight data yet.</div>`; return; }
   if (data.length === 1) {
     const d = data[0];
     area.innerHTML = `<div style="font-size:13px;color:#8b949e;padding:16px 0;">Only one entry so far — <strong style="color:#e6edf3">${toDisplay(d.weight)}${unitLabel()}</strong> on ${formatDate(d.date)}. Log again to see a trend.</div>`;
     return;
+    if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
   }
   const displayData = data.map(d => ({ ...d, dw: parseFloat(toDisplay(d.weight)) }));
   const maxW = Math.max(...displayData.map(d => d.dw));
@@ -1153,10 +1170,14 @@ card.querySelectorAll('.ll-last-btn').forEach(b => b.addEventListener('click', e
     });
   });
 
-  const weeks = Object.keys(weekMap).map(Number).sort((a, b) => a - b).slice(-8);
+  const isLimited = llProTier === 'free';
+const cutoff = Date.now() - 30 * 86400000;
+const allWeeks = Object.keys(weekMap).map(Number).sort((a, b) => a - b);
+const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : allWeeks).slice(-8);
   if (weeks.length === 0) {
-    area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">No logged sets for this exercise yet.</div>`;
+    area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && allWeeks.length ? 'No logged sets in the last 30 days.' : 'No logged sets for this exercise yet.'}</div>` + (isLimited && allWeeks.length ? LL_LIMIT_NOTE : '');
     return;
+    if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
   }
 
   const values = weeks.map(w => weekMap[w]);
