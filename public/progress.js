@@ -1116,7 +1116,6 @@ function drawWeightLine(area, entries) {
         if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
     return;
   }
-    }
   const displayData = data.map(d => ({ ...d, dw: parseFloat(toDisplay(d.weight)) }));
   const maxW = Math.max(...displayData.map(d => d.dw));
   const minW = Math.min(...displayData.map(d => d.dw));
