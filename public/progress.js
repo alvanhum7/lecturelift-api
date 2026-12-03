@@ -1148,10 +1148,8 @@ function drawWeightLine(area, entries) {
     <div style="font-size:12px;color:#8b949e;margin-top:2px;">
       <strong style="color:#e6edf3">${displayData[0].dw}${unitLabel()}</strong> → <strong style="color:#e6edf3">${displayData[displayData.length-1].dw}${unitLabel()}</strong> &nbsp;${gainStr}
     </div>`;
-      </div>`;
   if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
 }
-  }
 
   function drawVolumeBars(area, exName) {
   const logs = getLogs();
