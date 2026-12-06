@@ -162,8 +162,7 @@
   return getUnit() === 'lbs' ? (parseFloat(val) / 2.2046).toFixed(2) : val;
   }
   var llProTier = 'unknown';
-const LL_LIMIT_NOTE = '<div style="font-size:12px;color:#8b949e;margin-top:6px;">Showing the last 30 days. <a href="/pricing" style="color:#58a6ff;">Upgrade to Pro</a> for full history.</div>';
-(async function () {
+const LL_LIMIT_NOTE = '<div style="font-size:11px;color:#8b949e;margin-top:6px;">Showing the last 30 days · full history is part of Pro</div>';(async function () {
   try {
     let tries = 0;
     while (!window.llSupabase && tries < 50) { await new Promise(r => setTimeout(r, 100)); tries++; }
@@ -1120,12 +1119,17 @@ function drawWeightLine(area, entries) {
   const maxW = Math.max(...displayData.map(d => d.dw));
   const minW = Math.min(...displayData.map(d => d.dw));
   const range = maxW - minW || 1;
-  const W = 100, H = 120, pX = 6, pY = 10;
+  const W = 100, H = 120, pL = 18, pR = 6, pY = 10;
   const pts = displayData.map((d, i) => ({
-    x: pX + (i / (displayData.length - 1)) * (W - pX * 2),
+    x: pL + (i / (displayData.length - 1)) * (W - pL - pR),
     y: pY + (1 - (d.dw - minW) / range) * (H - pY * 2),
     ...d
   }));
+  const fmt = v => String(Math.round(v * 10) / 10);
+const grid = [maxW, (maxW + minW) / 2, minW].map(v => {
+  const y = pY + (1 - (v - minW) / range) * (H - pY * 2);
+  return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 3}" y="${y + 2}" text-anchor="end" font-size="6" fill="#8b949e">${fmt(v)}</text>`;
+}).join('');
   const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
   const areaD = `${pathD} L ${pts[pts.length-1].x} ${H} L ${pts[0].x} ${H} Z`;
   const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="#58a6ff" stroke="#161b22" stroke-width="1.5"><title>${p.dw}${unitLabel()} — ${formatDate(p.date)}</title></circle>`).join('');
@@ -1138,11 +1142,12 @@ function drawWeightLine(area, entries) {
   area.innerHTML = `
     <svg viewBox="0 0 ${W} ${H + 12}" style="width:100%;height:150px;overflow:visible;">
       <defs><linearGradient id="llg${pts.length}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#58a6ff" stop-opacity="0.15"/><stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/></linearGradient></defs>
+      ${grid}
       <path d="${areaD}" fill="url(#llg${pts.length})"/>
       <path d="${pathD}" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linejoin="round"/>
       ${dots}
-      <text x="${pts[0].x}" y="${H+11}" text-anchor="middle" font-size="7" fill="#8b949e">${formatDate(data[0].date)}</text>
-      <text x="${pts[pts.length-1].x}" y="${H+11}" text-anchor="middle" font-size="7" fill="#8b949e">${formatDate(data[data.length-1].date)}</text>
+      <text x="${pts[0].x}" y="${H+11}" text-anchor="middle" font-size="9" fill="#8b949e">${formatDate(data[0].date)}</text>
+      <text x="${pts[pts.length-1].x}" y="${H+11}" text-anchor="middle" font-size="9" fill="#8b949e">${formatDate(data[data.length-1].date)}</text>
     </svg>
     <div style="font-size:12px;color:#8b949e;margin-top:2px;">
       <strong style="color:#e6edf3">${displayData[0].dw}${unitLabel()}</strong> → <strong style="color:#e6edf3">${displayData[displayData.length-1].dw}${unitLabel()}</strong> &nbsp;${gainStr}
@@ -1203,6 +1208,7 @@ const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : all
 
   area.innerHTML = `
     <svg viewBox="0 0 ${totalW} ${H + labelH}" style="width:100%;max-width:${totalW * 5}px;height:130px;overflow:visible;">
+     <line x1="0" y1="${H}" x2="${totalW}" y2="${H}" stroke="#21262d" stroke-width="1"/>
       ${bars}
     </svg>
     <div style="font-size:12px;color:#8b949e;margin-top:4px;">Sets logged per week · green = current week</div>
