@@ -1119,7 +1119,7 @@ function drawWeightLine(area, entries) {
   const maxW = Math.max(...displayData.map(d => d.dw));
   const minW = Math.min(...displayData.map(d => d.dw));
   const range = maxW - minW || 1;
-  const W = 100, H = 120, pL = 18, pR = 6, pY = 10;
+  const W = 300, H = 120, pL = 28, pR = 12, pY = 14;
   const pts = displayData.map((d, i) => ({
     x: pL + (i / (displayData.length - 1)) * (W - pL - pR),
     y: pY + (1 - (d.dw - minW) / range) * (H - pY * 2),
@@ -1128,7 +1128,7 @@ function drawWeightLine(area, entries) {
   const fmt = v => String(Math.round(v * 10) / 10);
 const grid = [maxW, (maxW + minW) / 2, minW].map(v => {
   const y = pY + (1 - (v - minW) / range) * (H - pY * 2);
-  return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 3}" y="${y + 2}" text-anchor="end" font-size="6" fill="#8b949e">${fmt(v)}</text>`;
+  return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 3}" y="${y + 2}" text-anchor="end" font-size="7" fill="#8b949e">${fmt(v)}</text>`;
 }).join('');
   const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
   const areaD = `${pathD} L ${pts[pts.length-1].x} ${H} L ${pts[0].x} ${H} Z`;
@@ -1145,9 +1145,7 @@ const grid = [maxW, (maxW + minW) / 2, minW].map(v => {
       ${grid}
       <path d="${areaD}" fill="url(#llg${pts.length})"/>
       <path d="${pathD}" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linejoin="round"/>
-      ${dots}
-      <text x="${pts[0].x}" y="${H+11}" text-anchor="middle" font-size="9" fill="#8b949e">${formatDate(data[0].date)}</text>
-      <text x="${pts[pts.length-1].x}" y="${H+11}" text-anchor="middle" font-size="9" fill="#8b949e">${formatDate(data[data.length-1].date)}</text>
+      ${dots}${valLabels}${xLabels}
     </svg>
     <div style="font-size:12px;color:#8b949e;margin-top:2px;">
       <strong style="color:#e6edf3">${displayData[0].dw}${unitLabel()}</strong> → <strong style="color:#e6edf3">${displayData[displayData.length-1].dw}${unitLabel()}</strong> &nbsp;${gainStr}
@@ -1205,6 +1203,15 @@ const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : all
       <text x="${x + barW/2}" y="${y - 3}" text-anchor="middle" font-size="7" fill="#8b949e">${v}</text>
     `;
   }).join('');
+
+      const tickIdx = pts.length <= 6 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  const xLabels = tickIdx.map(i => {
+    const anchor = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
+    return `<text x="${pts[i].x}" y="${H + 11}" text-anchor="${anchor}" font-size="8" fill="#8b949e">${formatDate(pts[i].date)}</text>`;
+  }).join('');
+  const valLabels = pts.length <= 8
+    ? pts.map(p => `<text x="${p.x}" y="${p.y - 6}" text-anchor="middle" font-size="7" fill="#e6edf3">${p.dw}</text>`).join('')
+    : '';
 
   area.innerHTML = `
     <svg viewBox="0 0 ${totalW} ${H + labelH}" style="width:100%;max-width:${totalW * 5}px;height:130px;overflow:visible;">
