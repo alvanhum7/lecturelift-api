@@ -1139,6 +1139,15 @@ const grid = [maxW, (maxW + minW) / 2, minW].map(v => {
     : gain < 0
     ? `<span style="color:#f85149">${gain.toFixed(1)}${unitLabel()} ↓</span>`
     : `<span style="color:#8b949e">no change</span>`;
+   const tickIdx = pts.length <= 6 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  const xLabels = tickIdx.map(i => {
+    const anchor = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
+    return `<text x="${pts[i].x}" y="${H + 11}" text-anchor="${anchor}" font-size="8" fill="#8b949e">${formatDate(pts[i].date)}</text>`;
+  }).join('');
+  const valLabels = pts.length <= 8
+    ? pts.map(p => `<text x="${p.x}" y="${p.y - 6}" text-anchor="middle" font-size="7" fill="#e6edf3">${p.dw}</text>`).join('')
+    : '';
+
   area.innerHTML = `
     <svg viewBox="0 0 ${W} ${H + 12}" style="width:100%;height:150px;overflow:visible;">
       <defs><linearGradient id="llg${pts.length}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#58a6ff" stop-opacity="0.15"/><stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/></linearGradient></defs>
@@ -1185,41 +1194,40 @@ const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : all
 
   const values = weeks.map(w => weekMap[w]);
   const maxVal = Math.max(...values) || 1;
-  const barW = 10, gap = 5;
-  const chartW = weeks.length * (barW + gap) - gap;
-  const H = 80, labelH = 18;
-  const totalW = Math.max(chartW, 60);
+  
+ const barW = 18, gap = 10, pL = 22;
+const chartW = weeks.length * (barW + gap) - gap;
+const H = 80, labelH = 26;
+const totalW = Math.max(chartW + pL, 120);
+const yTicks = [0, Math.round(maxVal / 2), maxVal].filter((v, i, a) => a.indexOf(v) === i);
+const yAxis = yTicks.map(v => {
+  const y = H - (v / maxVal) * H;
+  return `<line x1="${pL - 4}" y1="${y}" x2="${totalW}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 6}" y="${y + 2.5}" text-anchor="end" font-size="7" fill="#8b949e">${v}</text>`;
+}).join('');
 
   const bars = weeks.map((ws, i) => {
     const v = values[i];
     const barH = Math.max(2, (v / maxVal) * H);
-    const x = i * (barW + gap);
+const x = pL + i * (barW + gap);
+const dateLbl = new Date(ws).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     const y = H - barH;
     const weeksAgo = Math.round((thisWeekStart - ws) / (7 * 86400000));
     const lbl = weeksAgo === 0 ? 'This' : weeksAgo === 1 ? 'Last' : `W-${weeksAgo}`;
     return `
       <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="3" fill="${weeksAgo === 0 ? '#3fb950' : '#58a6ff'}" opacity="0.8"/>
-      <text x="${x + barW/2}" y="${H + 13}" text-anchor="middle" font-size="7" fill="#8b949e">${lbl}</text>
-      <text x="${x + barW/2}" y="${y - 3}" text-anchor="middle" font-size="7" fill="#8b949e">${v}</text>
+           <text x="${x + barW/2}" y="${H + 11}" text-anchor="middle" font-size="7" fill="#8b949e">${dateLbl}</text>
+      <text x="${x + barW/2}" y="${H + 21}" text-anchor="middle" font-size="6" fill="${weeksAgo === 0 ? '#3fb950' : '#6e7681'}">${lbl}</text>
+      <text x="${x + barW/2}" y="${y - 3}" text-anchor="middle" font-size="8" fill="#e6edf3">${v}</text>
     `;
   }).join('');
 
-      const tickIdx = pts.length <= 6 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
-  const xLabels = tickIdx.map(i => {
-    const anchor = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
-    return `<text x="${pts[i].x}" y="${H + 11}" text-anchor="${anchor}" font-size="8" fill="#8b949e">${formatDate(pts[i].date)}</text>`;
-  }).join('');
-  const valLabels = pts.length <= 8
-    ? pts.map(p => `<text x="${p.x}" y="${p.y - 6}" text-anchor="middle" font-size="7" fill="#e6edf3">${p.dw}</text>`).join('')
-    : '';
-
+     
   area.innerHTML = `
     <svg viewBox="0 0 ${totalW} ${H + labelH}" style="width:100%;max-width:${totalW * 5}px;height:130px;overflow:visible;">
      <line x1="0" y1="${H}" x2="${totalW}" y2="${H}" stroke="#21262d" stroke-width="1"/>
       ${bars}
     </svg>
-    <div style="font-size:12px;color:#8b949e;margin-top:4px;">Sets logged per week · green = current week</div>
-  `;
+<div style="font-size:12px;color:#8b949e;margin-top:4px;">Sets logged per week (week starting) · green = current week</div>  `;
       if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
   }
 
