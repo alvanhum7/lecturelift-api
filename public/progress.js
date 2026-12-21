@@ -1103,134 +1103,110 @@ card.querySelectorAll('.ll-last-btn').forEach(b => b.addEventListener('click', e
     return { label, entries: buckets[ws] };
   });
   }
+function llWeekStart(d) {
+  const x = new Date(d); x.setHours(0, 0, 0, 0);
+  const day = x.getDay(); x.setDate(x.getDate() - (day === 0 ? 6 : day - 1));
+  return x.getTime();
+}
 
-function drawWeightLine(area, entries) {
+function llFmt(v) { return String(Math.round(v * 10) / 10); }
+
+// weeks: [{ ws, v }] sorted oldest to newest
+function llBarChart(area, weeks, caption, extraHtml) {
+  const thisWeekStart = llWeekStart(new Date());
+  const maxVal = Math.max(...weeks.map(w => w.v)) || 1;
+  const barW = 18, gap = 10, pL = 28, H = 80, labelH = 26;
+  const chartW = weeks.length * (barW + gap) - gap;
+  const totalW = Math.max(chartW + pL, 120);
+  const ticks = [0, maxVal / 2, maxVal];
+  const yAxis = ticks.map(v => {
+    const y = H - (v / maxVal) * H;
+    return `<line x1="${pL - 4}" y1="${y}" x2="${totalW}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 6}" y="${y + 2.5}" text-anchor="end" font-size="7" fill="#8b949e">${llFmt(v)}</text>`;
+  }).join('');
+  const bars = weeks.map((w, i) => {
+    const barH = Math.max(2, (w.v / maxVal) * H);
+    const x = pL + i * (barW + gap);
+    const y = H - barH;
+    const weeksAgo = Math.round((thisWeekStart - w.ws) / (7 * 86400000));
+    const lbl = weeksAgo === 0 ? 'This' : weeksAgo === 1 ? 'Last' : `W-${weeksAgo}`;
+    const dateLbl = new Date(w.ws).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return `
+      <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="3" fill="${weeksAgo === 0 ? '#3fb950' : '#58a6ff'}" opacity="0.8"/>
+      <text x="${x + barW / 2}" y="${H + 11}" text-anchor="middle" font-size="7" fill="#8b949e">${dateLbl}</text>
+      <text x="${x + barW / 2}" y="${H + 21}" text-anchor="middle" font-size="6" fill="${weeksAgo === 0 ? '#3fb950' : '#6e7681'}">${lbl}</text>
+      <text x="${x + barW / 2}" y="${y - 3}" text-anchor="middle" font-size="8" fill="#e6edf3">${llFmt(w.v)}</text>
+    `;
+  }).join('');
+  area.innerHTML = `
+    <svg viewBox="0 0 ${totalW} ${H + labelH}" style="width:100%;max-width:${totalW * 5}px;height:150px;overflow:visible;">
+      ${yAxis}
+      ${bars}
+    </svg>
+    <div style="font-size:12px;color:#8b949e;margin-top:4px;">${caption}</div>
+    ${extraHtml || ''}
+  `;
+}
+
+function llLimitedData(entries) {
   const isLimited = llProTier === 'free';
   const cutoff = Date.now() - 30 * 86400000;
-  const data = (isLimited ? entries.filter(e => new Date(e.date).getTime() >= cutoff) : entries).slice(-12);
-  if (data.length < 1) { area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No weight entries in the last 30 days.' : 'No weight data yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : ''); return; }
-  if (data.length === 1) {
-    const d = data[0];
-    area.innerHTML = `<div style="font-size:13px;color:#8b949e;padding:16px 0;">Only one entry so far — <strong style="color:#e6edf3">${toDisplay(d.weight)}${unitLabel()}</strong> on ${formatDate(d.date)}. Log again to see a trend.</div>`;
-        if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
+  return {
+    isLimited,
+    data: isLimited ? entries.filter(e => new Date(e.date).getTime() >= cutoff) : entries
+  };
+}
+
+function drawWeightLine(area, entries) {
+  const { isLimited, data } = llLimitedData(entries);
+  if (data.length < 1) {
+    area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No weight entries in the last 30 days.' : 'No weight data yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : '');
     return;
   }
-  const displayData = data.map(d => ({ ...d, dw: parseFloat(toDisplay(d.weight)) }));
-  const maxW = Math.max(...displayData.map(d => d.dw));
-  const minW = Math.min(...displayData.map(d => d.dw));
-  const range = maxW - minW || 1;
-  const W = 300, H = 120, pL = 28, pR = 12, pY = 14;
-  const pts = displayData.map((d, i) => ({
-    x: pL + (i / (displayData.length - 1)) * (W - pL - pR),
-    y: pY + (1 - (d.dw - minW) / range) * (H - pY * 2),
-    ...d
-  }));
-  const fmt = v => String(Math.round(v * 10) / 10);
-const grid = [maxW, (maxW + minW) / 2, minW].map(v => {
-  const y = pY + (1 - (v - minW) / range) * (H - pY * 2);
-  return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 3}" y="${y + 2}" text-anchor="end" font-size="7" fill="#8b949e">${fmt(v)}</text>`;
-}).join('');
-  const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const areaD = `${pathD} L ${pts[pts.length-1].x} ${H} L ${pts[0].x} ${H} Z`;
-  const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="#58a6ff" stroke="#161b22" stroke-width="1.5"><title>${p.dw}${unitLabel()} — ${formatDate(p.date)}</title></circle>`).join('');
-  const gain = displayData[displayData.length-1].dw - displayData[0].dw;
-  const gainStr = gain > 0
-    ? `<span style="color:#3fb950">+${gain.toFixed(1)}${unitLabel()} ↑</span>`
-    : gain < 0
-    ? `<span style="color:#f85149">${gain.toFixed(1)}${unitLabel()} ↓</span>`
-    : `<span style="color:#8b949e">no change</span>`;
-   const tickIdx = pts.length <= 6 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
-  const xLabels = tickIdx.map(i => {
-    const anchor = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
-    return `<text x="${pts[i].x}" y="${H + 11}" text-anchor="${anchor}" font-size="8" fill="#8b949e">${formatDate(pts[i].date)}</text>`;
-  }).join('');
-  const valLabels = pts.length <= 8
-    ? pts.map(p => `<text x="${p.x}" y="${p.y - 6}" text-anchor="middle" font-size="7" fill="#e6edf3">${p.dw}</text>`).join('')
-    : '';
+  const map = {};
+  data.forEach(e => {
+    const ws = llWeekStart(e.date);
+    (map[ws] = map[ws] || []).push(parseFloat(toDisplay(e.weight)));
+  });
+  const weeks = Object.keys(map).map(Number).sort((a, b) => a - b).slice(-8)
+    .map(ws => ({ ws, v: map[ws].reduce((a, b) => a + b, 0) / map[ws].length }));
 
-  area.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H + 12}" style="width:100%;height:150px;overflow:visible;">
-      <defs><linearGradient id="llg${pts.length}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#58a6ff" stop-opacity="0.15"/><stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/></linearGradient></defs>
-      ${grid}
-      <path d="${areaD}" fill="url(#llg${pts.length})"/>
-      <path d="${pathD}" fill="none" stroke="#58a6ff" stroke-width="1.5" stroke-linejoin="round"/>
-      ${dots}${valLabels}${xLabels}
-    </svg>
-    <div style="font-size:12px;color:#8b949e;margin-top:2px;">
-      <strong style="color:#e6edf3">${displayData[0].dw}${unitLabel()}</strong> → <strong style="color:#e6edf3">${displayData[displayData.length-1].dw}${unitLabel()}</strong> &nbsp;${gainStr}
-    </div>`;
+  let summary = '';
+  if (weeks.length > 1) {
+    const first = weeks[0].v, last = weeks[weeks.length - 1].v, diff = last - first;
+    const diffStr = diff > 0
+      ? `<span style="color:#3fb950">+${diff.toFixed(1)}${unitLabel()} ↑</span>`
+      : diff < 0
+      ? `<span style="color:#f85149">${diff.toFixed(1)}${unitLabel()} ↓</span>`
+      : `<span style="color:#8b949e">no change</span>`;
+    summary = `<div style="font-size:12px;color:#8b949e;margin-top:2px;"><strong style="color:#e6edf3">${llFmt(first)}${unitLabel()}</strong> → <strong style="color:#e6edf3">${llFmt(last)}${unitLabel()}</strong> &nbsp;${diffStr}</div>`;
+  }
+  llBarChart(area, weeks, `Average weight per week, ${unitLabel()} (week starting) · green = current week`, summary);
   if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
 }
 
-  function drawVolumeBars(area, exName) {
-  const logs = getLogs();
-  const getWeekStart = d => {
-    const x = new Date(d); x.setHours(0,0,0,0);
-    const day = x.getDay(); x.setDate(x.getDate() - (day === 0 ? 6 : day - 1));
-    return x.getTime();
-  };
-  const now = new Date(); now.setHours(0,0,0,0);
-  const thisWeekStart = getWeekStart(now);
-
-  const weekMap = {};
-  logs.forEach(log => {
-    const ws = getWeekStart(new Date(log.date));
-    if (!log.exercises) return;
-    log.exercises.forEach(ex => {
-      if (ex.name !== exName) return;
-      const sets = (ex.sets || []).filter(s => s.done).length;
-      weekMap[ws] = (weekMap[ws] || 0) + sets;
-    });
-  });
-
-  const isLimited = llProTier === 'free';
-const cutoff = Date.now() - 30 * 86400000;
-const allWeeks = Object.keys(weekMap).map(Number).sort((a, b) => a - b);
-const weeks = (isLimited ? allWeeks.filter(w => w + 7 * 86400000 > cutoff) : allWeeks).slice(-8);
-  if (weeks.length === 0) {
-    area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && allWeeks.length ? 'No logged sets in the last 30 days.' : 'No logged sets for this exercise yet.'}</div>` + (isLimited && allWeeks.length ? LL_LIMIT_NOTE : '');
+function drawVolumeBars(area, exName) {
+  const entries = getWeightLogs()[exName] || [];
+  const { isLimited, data } = llLimitedData(entries);
+  if (data.length < 1) {
+    area.innerHTML = `<div class="ll-empty" style="padding:20px 0;">${isLimited && entries.length ? 'No logged sets in the last 30 days.' : 'No logged sets for this exercise yet.'}</div>` + (isLimited && entries.length ? LL_LIMIT_NOTE : '');
     return;
   }
-
-  const values = weeks.map(w => weekMap[w]);
-  const maxVal = Math.max(...values) || 1;
-  
- const barW = 18, gap = 10, pL = 22;
-const chartW = weeks.length * (barW + gap) - gap;
-const H = 80, labelH = 26;
-const totalW = Math.max(chartW + pL, 120);
-const yTicks = [0, Math.round(maxVal / 2), maxVal].filter((v, i, a) => a.indexOf(v) === i);
-const yAxis = yTicks.map(v => {
-  const y = H - (v / maxVal) * H;
-  return `<line x1="${pL - 4}" y1="${y}" x2="${totalW}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 6}" y="${y + 2.5}" text-anchor="end" font-size="7" fill="#8b949e">${v}</text>`;
-}).join('');
-
-  const bars = weeks.map((ws, i) => {
-    const v = values[i];
-    const barH = Math.max(2, (v / maxVal) * H);
-const x = pL + i * (barW + gap);
-const dateLbl = new Date(ws).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    const y = H - barH;
-    const weeksAgo = Math.round((thisWeekStart - ws) / (7 * 86400000));
-    const lbl = weeksAgo === 0 ? 'This' : weeksAgo === 1 ? 'Last' : `W-${weeksAgo}`;
-    return `
-      <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="3" fill="${weeksAgo === 0 ? '#3fb950' : '#58a6ff'}" opacity="0.8"/>
-           <text x="${x + barW/2}" y="${H + 11}" text-anchor="middle" font-size="7" fill="#8b949e">${dateLbl}</text>
-      <text x="${x + barW/2}" y="${H + 21}" text-anchor="middle" font-size="6" fill="${weeksAgo === 0 ? '#3fb950' : '#6e7681'}">${lbl}</text>
-      <text x="${x + barW/2}" y="${y - 3}" text-anchor="middle" font-size="8" fill="#e6edf3">${v}</text>
-    `;
-  }).join('');
-
-     
-  area.innerHTML = `
-    <svg viewBox="0 0 ${totalW} ${H + labelH}" style="width:100%;max-width:${totalW * 5}px;height:130px;overflow:visible;">
-     <line x1="0" y1="${H}" x2="${totalW}" y2="${H}" stroke="#21262d" stroke-width="1"/>
-      ${bars}
-    </svg>
-<div style="font-size:12px;color:#8b949e;margin-top:4px;">Sets logged per week (week starting) · green = current week</div>  `;
-      if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
-  }
-
+  const repsMode = data.every(e => !(parseFloat(e.weight) > 0));
+  const map = {};
+  data.forEach(e => {
+    const ws = llWeekStart(e.date);
+    const reps = Number(e.reps) || 0;
+    const w = parseFloat(toDisplay(e.weight)) || 0;
+    map[ws] = (map[ws] || 0) + (repsMode ? reps : w * reps);
+  });
+  const weeks = Object.keys(map).map(Number).sort((a, b) => a - b).slice(-8)
+    .map(ws => ({ ws, v: map[ws] }));
+  const caption = repsMode
+    ? 'Total reps per week (week starting) · green = current week'
+    : `Total volume per week, ${unitLabel()} × reps (week starting) · green = current week`;
+  llBarChart(area, weeks, caption);
+  if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
+}
   render();
 
 })();
