@@ -162,7 +162,7 @@
   return getUnit() === 'lbs' ? (parseFloat(val) / 2.2046).toFixed(2) : val;
   }
   var llProTier = 'unknown';
-const LL_LIMIT_NOTE = '<div style="font-size:11px;color:#8b949e;margin-top:6px;">Showing the last 30 days · full history is part of Pro</div>';(async function () {
+const LL_LIMIT_NOTE = '<div style="font-size:11px;color:#8b949e;margin-top:6px;">Showing the last 30 days. full history is part of Pro</div>';(async function () {
   try {
     let tries = 0;
     while (!window.llSupabase && tries < 50) { await new Promise(r => setTimeout(r, 100)); tries++; }
@@ -1153,7 +1153,7 @@ function llBarChart(area, weeks, caption, extraHtml) {
       ${yAxis}
       ${bars}
     </svg>
-    <div style="font-size:12px;color:#8b949e;margin-top:4px;">${caption}<br><span style="font-size:11px;color:#6e7681;">Dates show the start of each week · green bar = this week</span></div>
+    <div style="font-size:12px;color:#8b949e;margin-top:4px;">${caption}<br><span style="font-size:11px;color:#6e7681;">Dates show the start of each week. green bar = this week</span></div>
     ${extraHtml || ''}
   `;
 }
