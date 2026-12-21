@@ -1111,20 +1111,31 @@ function llWeekStart(d) {
 
 function llFmt(v) { return String(Math.round(v * 10) / 10); }
 
+function llNiceScale(maxVal) {
+  const rough = maxVal / 3;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const f = rough / pow;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+  const top = Math.ceil(maxVal / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+  return { top, ticks };
+}
+  
 // weeks: [{ ws, v }] sorted oldest to newest
 function llBarChart(area, weeks, caption, extraHtml) {
   const thisWeekStart = llWeekStart(new Date());
   const maxVal = Math.max(...weeks.map(w => w.v)) || 1;
+  const { top, ticks } = llNiceScale(maxVal);
   const barW = 18, gap = 10, pL = 28, H = 80, labelH = 26;
   const chartW = weeks.length * (barW + gap) - gap;
   const totalW = Math.max(chartW + pL, 120);
-  const ticks = [0, maxVal / 2, maxVal];
   const yAxis = ticks.map(v => {
-    const y = H - (v / maxVal) * H;
+    const y = H - (v / top) * H;
     return `<line x1="${pL - 4}" y1="${y}" x2="${totalW}" y2="${y}" stroke="#21262d" stroke-width="0.5"/><text x="${pL - 6}" y="${y + 2.5}" text-anchor="end" font-size="7" fill="#8b949e">${llFmt(v)}</text>`;
   }).join('');
   const bars = weeks.map((w, i) => {
-    const barH = Math.max(2, (w.v / maxVal) * H);
+    const barH = Math.max(2, (w.v / top) * H);
     const x = pL + i * (barW + gap);
     const y = H - barH;
     const weeksAgo = Math.round((thisWeekStart - w.ws) / (7 * 86400000));
@@ -1142,7 +1153,7 @@ function llBarChart(area, weeks, caption, extraHtml) {
       ${yAxis}
       ${bars}
     </svg>
-    <div style="font-size:12px;color:#8b949e;margin-top:4px;">${caption}</div>
+    <div style="font-size:12px;color:#8b949e;margin-top:4px;">${caption}<br><span style="font-size:11px;color:#6e7681;">Dates show the start of each week · green bar = this week</span></div>
     ${extraHtml || ''}
   `;
 }
@@ -1167,8 +1178,8 @@ function drawWeightLine(area, entries) {
     const ws = llWeekStart(e.date);
     (map[ws] = map[ws] || []).push(parseFloat(toDisplay(e.weight)));
   });
-  const weeks = Object.keys(map).map(Number).sort((a, b) => a - b).slice(-8)
-    .map(ws => ({ ws, v: map[ws].reduce((a, b) => a + b, 0) / map[ws].length }));
+    const weeks = Object.keys(map).map(Number).sort((a, b) => a - b).slice(-8)
+    .map(ws => ({ ws, v: Math.max(...map[ws]) }));
 
   let summary = '';
   if (weeks.length > 1) {
@@ -1180,7 +1191,7 @@ function drawWeightLine(area, entries) {
       : `<span style="color:#8b949e">no change</span>`;
     summary = `<div style="font-size:12px;color:#8b949e;margin-top:2px;"><strong style="color:#e6edf3">${llFmt(first)}${unitLabel()}</strong> → <strong style="color:#e6edf3">${llFmt(last)}${unitLabel()}</strong> &nbsp;${diffStr}</div>`;
   }
-  llBarChart(area, weeks, `Average weight per week, ${unitLabel()} (week starting) · green = current week`, summary);
+   llBarChart(area, weeks, `Heaviest weight lifted each week (${unitLabel()})`, summary);
   if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
 }
 
@@ -1202,8 +1213,8 @@ function drawVolumeBars(area, exName) {
   const weeks = Object.keys(map).map(Number).sort((a, b) => a - b).slice(-8)
     .map(ws => ({ ws, v: map[ws] }));
   const caption = repsMode
-    ? 'Total reps per week (week starting) · green = current week'
-    : `Total volume per week, ${unitLabel()} × reps (week starting) · green = current week`;
+    ? 'Total reps each week'
+    : `Total weight lifted each week (${unitLabel()} × reps, all sets)`;
   llBarChart(area, weeks, caption);
   if (isLimited) area.insertAdjacentHTML('beforeend', LL_LIMIT_NOTE);
 }
