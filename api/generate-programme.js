@@ -52,7 +52,8 @@ if (!use.allowed) {
           'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-5',
+         model: 'claude-sonnet-5-6',
+output_config: { effort: 'low' },
           max_tokens: 16000,
           system: systemPrompt,
           messages: messages
@@ -85,7 +86,8 @@ if (!use.allowed) {
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
+output_config: { effort: 'low' },
         max_tokens: 16000,
         messages: [
           {
