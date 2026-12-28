@@ -168,6 +168,10 @@ Structure rules:
     });
 
     const data = await response.json();
+    if (!data.content) {
+  console.error('Anthropic error:', JSON.stringify(data));
+  return res.status(502).json({ error: 'Generation failed, please try again.' });
+}
     const text = data.content[0].text;
     const clean = text.replace(/```json|```/g, '').trim();
     const programme = JSON.parse(clean);
