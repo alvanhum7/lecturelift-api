@@ -174,7 +174,7 @@ Structure rules:
   console.error('Anthropic error:', JSON.stringify(data));
   return res.status(502).json({ error: 'Generation failed, please try again.' });
 }
-    const text = data.content[0].text;
+   const text = data.content.find(b => b.type === 'text').text;
     const clean = text.replace(/```json|```/g, '').trim();
     const programme = JSON.parse(clean);
     return res.status(200).json(programme);
