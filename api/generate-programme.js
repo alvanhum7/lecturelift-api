@@ -56,7 +56,7 @@ export default async function handler(req, res) {
       const { systemPrompt, messages } = body;
 
 const use = await consumeAiUse(req, 'chat');
-if (!use.allowed) {
+if (!use.allowed) f{
   const status = (use.reason === 'login_required' || use.reason === 'auth_failed') ? 401 : 403;
   return res.status(status).json({ error: use.reason });
 }
@@ -70,7 +70,7 @@ used = 'chat';
           'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify({
-         model: 'claude-sonnet-5-6',
+        model: 'claude-sonnet-5-6',
 output_config: { effort: 'low' },
           max_tokens: 16000,
           system: systemPrompt,
@@ -105,7 +105,7 @@ used = 'generate';
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        claude-sonnet-5-6
+              model: 'claude-sonnet-5-6',
 output_config: { effort: 'low' },
         max_tokens: 16000,
         messages: [
