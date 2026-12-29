@@ -105,7 +105,7 @@ used = 'generate';
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-5-6',
+               model: 'bad-model',
 output_config: { effort: 'low' },
         max_tokens: 16000,
         messages: [
