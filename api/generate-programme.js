@@ -16,6 +16,22 @@ async function consumeAiUse(req, kind) {
     return { allowed: false, reason: 'auth_failed' };
   }
 }
+async function refundAiUse(req, kind) {
+  try {
+    const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: req.headers.authorization }
+    });
+    const { id } = await u.json();
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/refund_ai_use`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: process.env.SUPABASE_SECRET_KEY },
+      body: JSON.stringify({ p_user: id, p_kind: kind })
+    });
+    if (!r.ok) console.error('Refund failed:', await r.text());
+  } catch (e) {
+    console.error('Refund failed:', e);
+  }
+}
 export default async function handler(req, res) {
   // CORS headers on every response
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -30,6 +46,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  let used = null;
   try {
     const body = req.body;
     const type = body.type || 'generate';
@@ -43,6 +60,7 @@ if (!use.allowed) {
   const status = (use.reason === 'login_required' || use.reason === 'auth_failed') ? 401 : 403;
   return res.status(status).json({ error: use.reason });
 }
+used = 'chat'; 
 
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -61,6 +79,7 @@ output_config: { effort: 'low' },
       });
 
       const data = await response.json();
+       if (!data.content) throw new Error('Anthropic error: ' + JSON.stringify(data));
       const replyText = data.content
         .filter(block => block.type === 'text')
         .map(block => block.text)
@@ -77,7 +96,7 @@ if (!use.allowed) {
   const status = (use.reason === 'login_required' || use.reason === 'auth_failed') ? 401 : 403;
   return res.status(status).json({ error: use.reason });
 }
-
+used = 'generate';
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -170,10 +189,8 @@ Structure rules:
     });
 
     const data = await response.json();
-    if (!data.content) {
-  console.error('Anthropic error:', JSON.stringify(data));
-  return res.status(502).json({ error: 'Generation failed, please try again.' });
-}
+       if (!data.content) throw new Error('Anthropic error: ' + JSON.stringify(data));
+    
    const text = data.content.find(b => b.type === 'text').text;
     const clean = text.replace(/```json|```/g, '').trim();
     const programme = JSON.parse(clean);
@@ -181,6 +198,7 @@ Structure rules:
 
   } catch (error) {
     console.error('Error:', error);
+            if (used) await refundAiUse(req, used);
     return res.status(500).json({ error: 'Failed to generate programme' });
   }
 }
