@@ -56,7 +56,7 @@ export default async function handler(req, res) {
       const { systemPrompt, messages } = body;
 
 const use = await consumeAiUse(req, 'chat');
-if (!use.allowed) f{
+if (!use.allowed) {
   const status = (use.reason === 'login_required' || use.reason === 'auth_failed') ? 401 : 403;
   return res.status(status).json({ error: use.reason });
 }
