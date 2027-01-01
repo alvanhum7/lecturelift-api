@@ -104,8 +104,8 @@ used = 'generate';
         'x-api-key': process.env.ANTHROPIC_API_KEY,
         'anthropic-version': '2023-06-01'
       },
-      body: JSON.stringify({
-              model: 'claude-sonnet-5-6',
+           body: JSON.stringify({
+        model: 'claude-sonnet-5-6',
 output_config: { effort: 'low' },
         max_tokens: 16000,
         messages: [
